@@ -48,20 +48,6 @@ kubectl apply -f /home/vagrant/apps/app1.yaml
 kubectl apply -f /home/vagrant/apps/app2.yaml
 kubectl apply -f /home/vagrant/apps/app3.yaml
 
-until kubectl get crd ingressroutes.traefik.io >/dev/null 2>&1; do
-  echo "Waiting for the Traefik IngressRoute CRD..."
-  sleep 3
-done
-kubectl wait --for=condition=Established --timeout=300s crd/ingressroutes.traefik.io
-
-until kubectl -n kube-system get deployment traefik >/dev/null 2>&1; do
-  echo "Waiting for the Traefik deployment..."
-  sleep 3
-done
-kubectl -n kube-system wait --for=condition=available --timeout=300s deployment/traefik
-
-kubectl apply -f /home/vagrant/apps/ingress.yaml
-
 # Check if the services are created
 kubectl -n default get svc
 
@@ -72,10 +58,6 @@ kubectl rollout status deployment/app-three
 
 # Check if the pods are running
 kubectl get pods -o wide
-
-# # Attendre que le controller d'ingress soit réellement prêt
-# kubectl -n kube-system wait --for=condition=available --timeout=300s deployment/traefik
-
 
 loading_bar() {
 	printf '\r    '

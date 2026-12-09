@@ -38,8 +38,8 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-  - host: app3.com
-    http:
+  # - host: app3.com
+  - http:
       paths:
       - path: /
         pathType: Prefix
