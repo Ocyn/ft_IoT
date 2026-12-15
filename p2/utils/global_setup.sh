@@ -26,3 +26,5 @@ else
 fi
 
 fastfetch
+
+# sudo reboot
