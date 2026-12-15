@@ -4,3 +4,4 @@
 .env
 p1/utils/secret/TOKEN
 cours-yaml-k3s-traefik.md
+argocd-cours.md
