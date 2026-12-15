@@ -32,7 +32,16 @@ done
 sudo systemctl status k3s --no-pager
 
 # pour que kubectl ne necessite pas sudo
-sudo chmod 644 /etc/rancher/k3s/k3s.yaml
+# sudo chmod 644 /etc/rancher/k3s/k3s.yaml
+echo "creating ~/.kube/config"
+mkdir -p /home/vagrant/.kube
+echo "Copy kubeconfig to ~/.kube/config"
+sudo cp /etc/rancher/k3s/k3s.yaml /home/vagrant/.kube/config
+echo "Change ownership of ~/.kube/config to current user"
+sudo chown $(id -u):$(id -g) /home/vagrant/.kube/config
+echo "Set KUBECONFIG environment variable"
+echo "export KUBECONFIG=/home/vagrant/.kube/config" >> /home/vagrant/.bashrc
+echo "alias k='kubectl --kubeconfig /home/vagrant/.kube/config'" >> /home/vagrant/.bashrc
 
 # Add master role to server
 kubectl label node "${SERVER_NAME}" node-role.kubernetes.io/master=master --overwrite
@@ -85,7 +94,7 @@ wait_for_url() {
 test_external_dns() {
 	url=$1
 	echo "Test app $url to be joinable from DNS"
-	until curl -sf --connect-timeout 1 -H "Host: $url" "http://192.168.67.110" > /dev/null; do
+	until curl -sf --connect-timeout 1 -H "Host: $url" "http://192.168.57.110" > /dev/null; do
 		loading_bar
 	done
 }
@@ -96,4 +105,11 @@ wait_for_url http://app1.com
 wait_for_url http://app2.com
 wait_for_url http://app3.com
 
-# test_external_dns app1.com
+test_external_dns app1.com
+test_external_dns app2.com
+test_external_dns app3.com
+
+wait_for_url http://192.168.57.110
+
+# Reboot to apply packets upgrade and kernel update
+sudo reboot
