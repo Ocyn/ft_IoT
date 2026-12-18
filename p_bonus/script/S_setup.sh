@@ -7,6 +7,8 @@ if [ ! -f .env ]; then
 		exit 1
 	else
 		echo ".env file created successfully."
+		echo "Reading configuration from .env file..."
+		set -a
 	fi
 fi
 set -a; source .env; set +a
@@ -41,23 +43,45 @@ else
 	fi
 fi
 
-# Create a K3D cluster
+# Check if cluster $K3D_CLUSTER_NAME already exists
+if k3d cluster list | grep -q "$K3D_CLUSTER_NAME"; then
+	echo "K3D cluster $K3D_CLUSTER_NAME already exists. Deleting it ? (y/n)"
+	read answer
+	if [ "$answer" = "y" ]; then
+		k3d cluster delete $K3D_CLUSTER_NAME
+		if [ $? -ne 0 ]; then
+			echo "Failed to delete existing K3D cluster $K3D_CLUSTER_NAME."
+			exit 1
+		else
+			echo "Existing K3D cluster $K3D_CLUSTER_NAME deleted successfully."
+		fi
+	else
+		echo "Skipping deletion of existing K3D cluster $K3D_CLUSTER_NAME."
+	fi
+fi
 
+# Create a K3D cluster
 echo "Creating K3D cluster $K3D_CLUSTER_NAME..."
+
+echo "Checking if ports $PORT_APP and $PORT_HTTPS are available..."
+# Check if ports $PORT_APP and $PORT_HTTPS are available
+if lsof -i :$PORT_APP -sTCP:LISTEN -t >/dev/null || lsof -i :$PORT_HTTPS -sTCP:LISTEN -t >/dev/null; then
+	echo "Ports $PORT_APP or $PORT_HTTPS are already in use. Please free them and try again."
+	exit 1
+fi
 
 k3d cluster create \
   $K3D_CLUSTER_NAME \
   --k3s-arg "--disable=traefik@server:0" \
- -p "9888:8888@loadbalancer" \
- -p "8443:443@loadbalancer"
+ -p "$PORT_APP:8888@loadbalancer" \
+ -p "$PORT_HTTPS:443@loadbalancer"
 
 if [ $? -ne 0 ]; then
 	echo "Failed to create K3D cluster $K3D_CLUSTER_NAME."
 	exit 1
+else
+	echo "K3D cluster $K3D_CLUSTER_NAME created successfully."
 fi
-
-
-echo "K3D cluster $K3D_CLUSTER_NAME created successfully."
 
 echo "Creating argoCD namespace and installing ArgoCD..."
 # Create a namespace for ArgoCD and install it
@@ -99,7 +123,8 @@ helm repo update
 helm install gitlab gitlab/gitlab \
   --namespace gitlab \
   --set global.hosts.domain=$GITLAB_DOMAIN \
-  --set global.hosts.externalIP=$GITLAB_EXTERNAL_IP
+  --set global.hosts.externalIP=$GITLAB_EXTERNAL_IP \
+  --set certmanager-issuer.email=me@example.com
 
 if [ $? -ne 0 ]; then
 	echo "Failed to install Gitlab."
