@@ -10,6 +10,12 @@ if [ $(command -v kubectl) ]; then
 else
 	echo "K3d not installed, installing..."
 	curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
+	if [ $? -ne 0 ]; then
+		echo "Failed to install K3D."
+		exit 1
+	else
+		echo "K3D installed successfully."
+	fi
 fi
 
 # Create a K3D cluster
@@ -22,13 +28,30 @@ k3d cluster create \
  -p "8888:8888@loadbalancer" \
  -p "443:443@loadbalancer"
 
-echo "K3D cluster $K3D_CLUSTER_NAME created successfully."
+if [ $? -ne 0 ]; then
+	echo "Failed to create K3D cluster $K3D_CLUSTER_NAME."
+	exit 1
+else
+	echo "K3D cluster $K3D_CLUSTER_NAME created successfully."
+fi
 
 echo "Creating argoCD namespace and installing ArgoCD..."
 # Create a namespace for ArgoCD and install it
 kubectl create namespace argocd
+if [ $? -ne 0 ]; then
+	echo "Failed to create argocd namespace."
+	exit 1
+else
+	echo "argocd namespace created successfully."
+fi
+echo "Installing ArgoCD..."
 kubectl apply -n argocd --server-side --force-conflicts -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
-# kubectl apply ../config/argocd-cm.yaml
+if [ $? -ne 0 ]; then
+	echo "Failed to install ArgoCD."
+	exit 1
+else
+	echo "ArgoCD installed successfully."
+fi
 
 echo "Waiting for ArgoCD secrets to be created..."
 # Wait for the ArgoCD secrets to be created
@@ -39,7 +62,13 @@ done
 echo "##### ArgoCD initial admin password:"
 
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d
-echo ""
+if [ $? -ne 0 ]; then
+	echo "Failed to retrieve ArgoCD initial admin password."
+	exit 1
+else
+	echo ""
+fi
+
 
 # Wait for the ArgoCD server deployment to be ready
 echo "Waiting for ArgoCD server deployment to be ready..."
@@ -61,4 +90,3 @@ kubectl get pods -n dev
 
 # Port forward the playground service to localhost:8888
 # kubectl port-forward service/playground 8888:8888 -n dev
-
